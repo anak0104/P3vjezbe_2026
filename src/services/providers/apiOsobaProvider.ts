@@ -1,7 +1,8 @@
 import { API_URL } from '@/constants';
+import type { Osoba } from '@/models/osoba';
+import type { KolegijUpis } from '@/models/upis';
 import { apiClient } from '@/services/apiClient';
 import { isAxiosError } from 'axios';
-import { Osoba } from '../../models/osoba';
 import { IOsobaProvider } from './osobaProvider.interface';
 
 interface StudentResponse {
@@ -9,6 +10,7 @@ interface StudentResponse {
   ime: string;
   prezime: string;
   jmbag: string;
+  slika?: string | null;
 }
 
 export interface OsobaPage {
@@ -34,7 +36,35 @@ const toOsoba = (student: StudentResponse): Osoba => ({
   ime: student.ime,
   prezime: student.prezime,
   kratkiOpis: student.jmbag,
+  slika: student.slika,
 });
+
+function getResponseMessage(data: unknown): string | null {
+  if (typeof data === 'string' && data.trim()) return data;
+  if (typeof data !== 'object' || data === null) return null;
+
+  const messages = Object.values(data as Record<string, unknown>)
+    .filter((value): value is string => typeof value === 'string' && value.trim().length > 0);
+  return messages.length ? messages.join('\n') : null;
+}
+
+function throwForEnrollmentResponse(data: unknown, status: number): never {
+  throw new Error(
+    getResponseMessage(data) ?? `Poslužitelj nije uspio obraditi upis (${status}).`
+  );
+}
+
+export function getOsobaApiErrorMessage(error: unknown): string {
+  if (isAxiosError(error)) {
+    const responseMessage = getResponseMessage(error.response?.data);
+    if (responseMessage) return responseMessage;
+    if (error.response) {
+      return `Poslužitelj je vratio pogrešku (${error.response.status}).`;
+    }
+    return 'Nije moguće povezati se s poslužiteljem. Provjerite internetsku vezu.';
+  }
+  return error instanceof Error ? error.message : 'Došlo je do neočekivane pogreške.';
+}
 
 export class ApiOsobaProvider implements IOsobaProvider {
   private legacyStudents: StudentResponse[] | null = null;
@@ -99,6 +129,57 @@ export class ApiOsobaProvider implements IOsobaProvider {
     return response.status === 200 ? toOsoba(response.data) : null;
   }
 
+  async uploadOsobaSlika(sifra: number, slika: string): Promise<Osoba> {
+    const response = await apiClient.put<StudentResponse>(
+      `${API_URL}/slika`,
+      { slika },
+      {
+        params: { sifra },
+        validateStatus: (status) => status < 500,
+      }
+    );
+
+    if (response.status === 200) {
+      this.legacyStudents = null;
+      return toOsoba(response.data);
+    }
+    throw new Error(
+      getResponseMessage(response.data)
+      ?? `Poslužitelj nije uspio spremiti sliku (${response.status}).`
+    );
+  }
+
+  async getUpisaniKolegiji(sifraStudent: number): Promise<KolegijUpis[]> {
+    const response = await apiClient.get<KolegijUpis[]>(`${API_URL}/getKolegiji`, {
+      params: { sifraStudent },
+    });
+    return response.data;
+  }
+
+  async upisiNaKolegij(sifraStudent: number, sifraKolegij: number): Promise<void> {
+    const response = await apiClient.post(
+      `${API_URL}/upisiNaKolegij`,
+      null,
+      {
+        params: { sifraStudent, sifraKolegij },
+        validateStatus: (status) => status < 500,
+      }
+    );
+
+    if (response.status === 200 || response.status === 201) return;
+    throwForEnrollmentResponse(response.data, response.status);
+  }
+
+  async ispisiSaKolegija(sifraStudent: number, sifraKolegij: number): Promise<void> {
+    const response = await apiClient.delete(`${API_URL}/ispisiSaKolegija`, {
+      params: { sifraStudent, sifraKolegij },
+      validateStatus: (status) => status < 500,
+    });
+
+    if (response.status === 200) return;
+    throwForEnrollmentResponse(response.data, response.status);
+  }
+
   async addOsoba(osoba: Osoba): Promise<Osoba> {
     const response = await apiClient.post(
       `${API_URL}/post`,
@@ -138,18 +219,28 @@ export class ApiOsobaProvider implements IOsobaProvider {
   }
 
   async updateOsoba(osoba: Osoba): Promise<boolean> {
-    const { sifra, ...podaci } = osoba;
-
-    const response = await apiClient.put(`${API_URL}/put`, podaci, {
-      params: { sifra },
+    const response = await apiClient.put(`${API_URL}/put`, {
+      ime: osoba.ime,
+      prezime: osoba.prezime,
+      jmbag: osoba.kratkiOpis,
+    }, {
+      params: { sifra: osoba.sifra },
       headers: {
-        accept: 'text/html',
+        accept: 'text/plain',
         'Content-Type': 'application/json',
       },
+      validateStatus: (status) => status < 500,
     });
 
-    if (response.status === 200) this.legacyStudents = null;
-    return response.status === 200;
+    if (response.status === 200) {
+      this.legacyStudents = null;
+      return true;
+    }
+
+    throw new Error(
+      getResponseMessage(response.data)
+      ?? `Poslužitelj nije uspio ažurirati studenta (${response.status}).`
+    );
   }
 
   async deleteOsoba(sifra: number): Promise<boolean> {

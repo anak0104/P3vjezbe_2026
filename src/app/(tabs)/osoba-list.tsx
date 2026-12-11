@@ -1,4 +1,5 @@
 import * as Haptics from 'expo-haptics';
+import { Image } from 'expo-image';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
@@ -21,6 +22,7 @@ import { useTheme } from '@/hooks/use-theme';
 import { useReducedMotion } from '@/hooks/use-reduced-motion';
 
 import { AnimatedFAB } from '@/components/animatedFAB';
+import { getStudentPhotoUri } from '@/components/student-photo';
 import osobeJson from '@/data/osobe.json';
 import { Osoba } from '@/models/osoba';
 import { osobaFacade } from '@/services/osobaFacade';
@@ -46,6 +48,7 @@ export default function TabTwoScreen() {
   const [hasMore, setHasMore] = useState(true);
   const [listError, setListError] = useState<string | null>(null);
   const [selectedOsobaForDelete, setSelectedOsobaForDelete] = useState<Osoba | null>(null);
+  const [selectedOsobaForPhoto, setSelectedOsobaForPhoto] = useState<Osoba | null>(null);
   const nextPage = useRef(0);
   const requestVersion = useRef(0);
   const loadingMoreRef = useRef(false);
@@ -130,6 +133,7 @@ export default function TabTwoScreen() {
   const onRefresh = useCallback(async () => {
     await loadPage(0, search, true);
   }, [loadPage, search]);
+  const selectedPhotoUri = getStudentPhotoUri(selectedOsobaForPhoto?.slika);
 
   const loadMore = useCallback(() => {
     if (hasMore && !isLoading && !loadingMoreRef.current) {
@@ -273,6 +277,7 @@ export default function TabTwoScreen() {
         keyExtractor={(osoba) => String(osoba.sifra)}
         renderItem={({ item: osoba }) => {
           const inicijali = `${osoba.ime?.[0] || ''}${osoba.prezime?.[0] || ''}`.toUpperCase();
+          const photoUri = getStudentPhotoUri(osoba.slika);
 
           return (
             <View style={[styles.cardWrapper, { shadowColor: theme.text.primary }]}>
@@ -282,28 +287,44 @@ export default function TabTwoScreen() {
                   { backgroundColor: theme.surface.card, borderColor: theme.border.subtle },
                 ]}
               >
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel={`Uredi osobu ${osoba.ime} ${osoba.prezime}`}
-                  accessibilityHint="Otvara obrazac za uređivanje"
-                  style={styles.cardPressable}
-                  onPress={() => {
-                    router.push({
-                      pathname: '/(stack)/osoba-edit',
-                      params: { sifra: osoba.sifra },
-                    });
-                  }}
-                >
-                  <View
-                    accessible={false}
-                    style={[styles.avatar, { backgroundColor: theme.accent.muted }]}
-                  >
-                    <ThemedText accessible={false} themeColor="accent.strong" style={styles.avatarText}>
-                      {inicijali}
-                    </ThemedText>
-                  </View>
+                <View style={styles.cardPressable}>
+                  {photoUri ? (
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityLabel={`Prikaži fotografiju studenta ${osoba.ime} ${osoba.prezime}`}
+                      onPress={() => setSelectedOsobaForPhoto(osoba)}
+                      style={styles.avatar}
+                    >
+                      <Image
+                        source={{ uri: photoUri }}
+                        contentFit="cover"
+                        accessibilityLabel={`Fotografija studenta ${osoba.ime} ${osoba.prezime}`}
+                        style={styles.avatarImage}
+                      />
+                    </Pressable>
+                  ) : (
+                    <View
+                      accessible={false}
+                      style={[styles.avatar, { backgroundColor: theme.accent.muted }]}
+                    >
+                      <ThemedText accessible={false} themeColor="accent.strong" style={styles.avatarText}>
+                        {inicijali}
+                      </ThemedText>
+                    </View>
+                  )}
 
-                  <View accessible={false} style={styles.cardInfo}>
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={`Uredi osobu ${osoba.ime} ${osoba.prezime}`}
+                    accessibilityHint="Otvara obrazac za uređivanje"
+                    style={styles.cardInfo}
+                    onPress={() => {
+                      router.push({
+                        pathname: '/(stack)/osoba-edit',
+                        params: { sifra: osoba.sifra },
+                      });
+                    }}
+                  >
                     <ThemedText accessible={false} style={styles.nameText} numberOfLines={2}>
                       {osoba.ime} {osoba.prezime}
                     </ThemedText>
@@ -315,8 +336,8 @@ export default function TabTwoScreen() {
                     >
                       Šifra: #{osoba.sifra}
                     </ThemedText>
-                  </View>
-                </Pressable>
+                  </Pressable>
+                </View>
 
                 <Pressable
                   accessibilityRole="button"
@@ -376,6 +397,46 @@ export default function TabTwoScreen() {
       />
 
       <AnimatedFAB href="/osoba-add" text="Dodaj osobu" icon="+" />
+
+      <Modal
+        transparent
+        visible={!!selectedOsobaForPhoto}
+        animationType={reduceMotion ? 'none' : 'fade'}
+        onRequestClose={() => setSelectedOsobaForPhoto(null)}
+      >
+        <View style={[styles.modalOverlay, { backgroundColor: theme.overlay.modal }]}>
+          <View
+            style={[
+              styles.photoModalContent,
+              { backgroundColor: theme.surface.modal },
+            ]}
+            accessibilityViewIsModal
+          >
+            <ThemedText accessibilityRole="header" style={styles.modalTitle}>
+              {selectedOsobaForPhoto?.ime} {selectedOsobaForPhoto?.prezime}
+            </ThemedText>
+            {selectedPhotoUri ? (
+              <Image
+                source={{ uri: selectedPhotoUri }}
+                contentFit="contain"
+                accessibilityLabel={`Fotografija studenta ${selectedOsobaForPhoto?.ime} ${selectedOsobaForPhoto?.prezime}`}
+                style={styles.fullPhoto}
+              />
+            ) : null}
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Zatvori fotografiju"
+              style={[
+                styles.modalButton,
+                { backgroundColor: theme.background.primary, borderColor: theme.border.subtle },
+              ]}
+              onPress={() => setSelectedOsobaForPhoto(null)}
+            >
+              <ThemedText style={styles.cancelButtonText}>Zatvori</ThemedText>
+            </Pressable>
+          </View>
+        </View>
+      </Modal>
 
       <Modal
         transparent
@@ -561,6 +622,11 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     marginRight: Spacing.three,
   },
+  avatarImage: {
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+  },
   avatarText: {
     fontWeight: '700',
     fontSize: 16,
@@ -625,6 +691,22 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.2,
     shadowRadius: 20,
     elevation: 10,
+  },
+  photoModalContent: {
+    width: '100%',
+    maxWidth: 560,
+    borderRadius: 20,
+    padding: Spacing.four,
+    alignItems: 'center',
+    gap: Spacing.three,
+    shadowOffset: { width: 0, height: 10 },
+    shadowOpacity: 0.2,
+    shadowRadius: 20,
+    elevation: 10,
+  },
+  fullPhoto: {
+    width: '100%',
+    height: 480,
   },
   modalIconContainer: {
     width: 52,
