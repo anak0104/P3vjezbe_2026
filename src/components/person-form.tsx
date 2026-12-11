@@ -15,7 +15,10 @@ import { Card } from '@/components/card';
 import { Input } from '@/components/input';
 import { ScreenContainer } from '@/components/screen-container';
 import { Skeleton } from '@/components/skeleton';
+import { StudentKolegiji } from '@/components/student-kolegiji';
+import { StudentPhoto } from '@/components/student-photo';
 import { ThemedText } from '@/components/themed-text';
+import { getOsobaApiErrorMessage } from '@/services/providers/apiOsobaProvider';
 import { osobaFacade } from '@/services/osobaFacade';
 import { Spacing } from '@/constants/theme';
 
@@ -32,11 +35,13 @@ export function PersonForm({ mode, personId }: PersonFormProps) {
   const [ime, setIme] = useState('');
   const [prezime, setPrezime] = useState('');
   const [kratkiOpis, setKratkiOpis] = useState('');
+  const [slika, setSlika] = useState<string | null>(null);
   const [message, setMessage] = useState(
     mode === 'edit' && !personId ? 'Osoba nije pronađena.' : ''
   );
   const [nameError, setNameError] = useState('');
   const [surnameError, setSurnameError] = useState('');
+  const [jmbagError, setJmbagError] = useState('');
   const [isLoading, setIsLoading] = useState(mode === 'edit' && !!personId);
   const [isSaving, setIsSaving] = useState(false);
 
@@ -54,6 +59,7 @@ export function PersonForm({ mode, personId }: PersonFormProps) {
         setIme(data.ime);
         setPrezime(data.prezime);
         setKratkiOpis(data.kratkiOpis || '');
+        setSlika(data.slika ?? null);
       })
       .catch(() => {
         if (active) setMessage('Greška pri učitavanju podataka osobe. Pokušajte ponovno.');
@@ -76,6 +82,7 @@ export function PersonForm({ mode, personId }: PersonFormProps) {
     Keyboard.dismiss();
     setNameError('');
     setSurnameError('');
+    setJmbagError('');
     setMessage('');
 
     if (!ime.trim()) {
@@ -96,6 +103,11 @@ export function PersonForm({ mode, personId }: PersonFormProps) {
     if (/^\d+$/.test(prezime.trim())) {
       setSurnameError('Prezime ne smije sadržavati samo brojeve.');
       surnameInput.current?.focus();
+      return;
+    }
+    if (!kratkiOpis.trim()) {
+      setJmbagError('Unesite JMBAG.');
+      descriptionInput.current?.focus();
       return;
     }
 
@@ -120,13 +132,7 @@ export function PersonForm({ mode, personId }: PersonFormProps) {
 
       router.replace('/osoba-list');
     } catch (error) {
-      setMessage(
-        error instanceof Error && error.message
-          ? error.message
-          : mode === 'create'
-            ? 'Došlo je do pogreške pri dodavanju osobe.'
-            : 'Došlo je do pogreške pri ažuriranju osobe.'
-      );
+      setMessage(getOsobaApiErrorMessage(error));
     } finally {
       setIsSaving(false);
     }
@@ -192,11 +198,15 @@ export function PersonForm({ mode, personId }: PersonFormProps) {
               />
               <Input
                 ref={descriptionInput}
-                label="JMBAG (neobavezno)"
+                label="JMBAG"
                 value={kratkiOpis}
+                error={jmbagError}
                 placeholder="Unesite JMBAG studenta"
                 style={styles.description}
-                onChangeText={setKratkiOpis}
+                onChangeText={(value) => {
+                  setKratkiOpis(value);
+                  setJmbagError('');
+                }}
               />
 
               {message ? (
@@ -222,6 +232,16 @@ export function PersonForm({ mode, personId }: PersonFormProps) {
                 />
               </View>
             </Card>
+            {mode === 'edit' && personId ? (
+              <>
+                <StudentPhoto
+                  studentId={personId}
+                  image={slika}
+                  onImageChange={setSlika}
+                />
+                <StudentKolegiji studentId={personId} />
+              </>
+            ) : null}
           </View>
         </ScrollView>
       </KeyboardAvoidingView>

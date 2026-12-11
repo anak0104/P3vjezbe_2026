@@ -4,6 +4,7 @@ import { ScrollView, StyleSheet, View } from 'react-native';
 import { Button } from '@/components/button';
 import { Card } from '@/components/card';
 import { ScreenContainer } from '@/components/screen-container';
+import { StudentPhotoSlideshow } from '@/components/student-photo-slideshow';
 import { ThemeSwitcher } from '@/components/theme-switcher';
 import { ThemedText } from '@/components/themed-text';
 import { useAuth } from '@/context/authContext';
@@ -38,8 +39,10 @@ export default function HomeScreen() {
             Dobrodošli
           </ThemedText>
           <ThemedText themeColor="text.secondary" style={styles.subtitle}>
-            Sustav za jednostavno upravljanje osobama.
+            Sustav za jednostavno upravljanje osobama i kolegijima.
           </ThemedText>
+
+          <StudentPhotoSlideshow />
 
           <Card style={styles.featureCard}>
             <View style={styles.cardCopy}>
@@ -52,6 +55,20 @@ export default function HomeScreen() {
               title="Otvori popis osoba"
               accessibilityHint="Otvara popis spremljenih osoba"
               onPress={() => router.push('/osoba-list')}
+            />
+          </Card>
+
+          <Card style={styles.featureCard}>
+            <View style={styles.cardCopy}>
+              <ThemedText type="h2">Kolegiji</ThemedText>
+              <ThemedText themeColor="text.secondary">
+                Pregledajte, dodajte, uredite ili obrišite kolegije.
+              </ThemedText>
+            </View>
+            <Button
+              title="Otvori popis kolegija"
+              accessibilityHint="Otvara popis kolegija"
+              onPress={() => router.push('/kolegij-list')}
             />
           </Card>
 

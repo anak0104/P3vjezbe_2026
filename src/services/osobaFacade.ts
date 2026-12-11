@@ -1,5 +1,6 @@
 import { IZVOR } from '@/constants';
 import { Osoba } from '../models/osoba';
+import type { KolegijUpis } from '@/models/upis';
 import { ApiOsobaProvider } from './providers/apiOsobaProvider';
 import type { OsobaPage } from './providers/apiOsobaProvider';
 import { LocalOsobaProvider } from './providers/localOsobaProvider';
@@ -66,6 +67,22 @@ class OsobaFacade {
     const { provider, izvor } = await this.getProvider();
     const data = await provider.getOsobaBySifra(sifra);
     return { izvor: izvor, data };
+  }
+
+  uploadOsobaSlika(sifra: number, slika: string): Promise<Osoba> {
+    return this.apiProvider.uploadOsobaSlika(sifra, slika);
+  }
+
+  getUpisaniKolegiji(sifraStudent: number): Promise<KolegijUpis[]> {
+    return this.apiProvider.getUpisaniKolegiji(sifraStudent);
+  }
+
+  upisiNaKolegij(sifraStudent: number, sifraKolegij: number): Promise<void> {
+    return this.apiProvider.upisiNaKolegij(sifraStudent, sifraKolegij);
+  }
+
+  ispisiSaKolegija(sifraStudent: number, sifraKolegij: number): Promise<void> {
+    return this.apiProvider.ispisiSaKolegija(sifraStudent, sifraKolegij);
   }
 
 }
